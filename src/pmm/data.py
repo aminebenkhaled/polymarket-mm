@@ -73,3 +73,18 @@ def simplify(fills, markets):
         "yes_size": fills["yes_size"],
         "usd": fills["price"] * fills["size"],
     }).reset_index(drop=True)
+
+def group_trades(fills):
+    """One row per trade: time, market, average price, shares and wallets."""
+    shares = fills["yes_size"].abs()
+    fills = fills.assign(shares=shares, value=fills["yes_price"] * shares)
+    trades = fills.groupby("trade").agg(
+        ts=("ts", "first"),
+        market=("market", "first"),
+        value=("value", "sum"),
+        shares=("shares", "sum"),
+        wallets=("wallet", "size"),
+    )
+    trades["price"] = trades["value"] / trades["shares"]
+    trades["shares"] /= 2  # each share is counted once bought and once sold
+    return trades.drop(columns="value")
