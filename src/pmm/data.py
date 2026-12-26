@@ -1,4 +1,5 @@
 """Clean the raw Polymarket fills."""
+import gzip
 import json
 
 import numpy as np
@@ -88,3 +89,16 @@ def group_trades(fills):
     trades["price"] = trades["value"] / trades["shares"]
     trades["shares"] /= 2  # each share is counted once bought and once sold
     return trades.drop(columns="value")
+
+
+def load_events(path):
+    """Say which event each market is about: {condition_id: event}."""
+    events = {}
+    with gzip.open(path, "rt") as file:
+        for line in file:
+            market = json.loads(line)
+            event = market["events"]
+            if isinstance(event, str):
+                event = json.loads(event)
+            events[market["conditionId"]] = event[0]["slug"] if event else market["slug"]
+    return events

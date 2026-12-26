@@ -9,6 +9,7 @@ from pmm.data import (
     load_fills,
     load_tokens,
     simplify,
+    load_events,
 )
 
 MARKETS = "data/raw/markets.csv.gz"
@@ -30,5 +31,6 @@ print(f"Markets:       {clean['market'].nunique():>9,}")
 print(f"Wallets:       {clean['wallet'].nunique():>9,}")
 
 clean.to_parquet("data/clean/fills.parquet", index=False)
-markets[["condition_id", "question"]].to_csv("data/clean/markets.csv", index_label="market")
+markets["event"] = markets["condition_id"].map(load_events("data/raw/markets.top500.jsonl.gz"))
+markets[["condition_id", "question", "event"]].to_csv("data/clean/markets.csv", index_label="market")
 print(clean.head(4).to_string())

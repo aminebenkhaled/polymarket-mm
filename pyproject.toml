@@ -7,7 +7,7 @@ name = "pmm"
 version = "0.1.0"
 description = "Market making on Polymarket: measuring and predicting adverse selection"
 requires-python = ">=3.10"
-dependencies = ["numpy", "pandas", "pyarrow"]
+dependencies = ["matplotlib", "numpy", "pandas", "pyarrow"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
