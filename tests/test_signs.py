@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from pmm.signs import add_signs, past_sum
+from pmm.signs import add_signs, past_echo, past_sum
 
 
 def make_trades(ts, **columns):
@@ -43,5 +43,13 @@ def test_changing_the_future_does_not_change_the_signs():
     changed = trades.copy()
     changed.loc[2, ["mid", "direction", "shares"]] = [0.90, 1, 9999]
 
-    names = ["volatility", "imbalance", "pace"]
+    names = ["volatility", "imbalance", "pace", "burst"]
     pd.testing.assert_frame_equal(add_signs(trades)[names], add_signs(changed)[names])
+
+
+def test_echo_fades_with_time():
+    trades = make_trades([0, 0, 30, 60])
+
+    # Two trades at 0, seen 30 seconds later, then 60 seconds later.
+    fade = 0.3679
+    assert past_echo(trades, 30).tolist() == pytest.approx([0, 0, 2 * fade, (2 * fade + 1) * fade], abs=1e-3)

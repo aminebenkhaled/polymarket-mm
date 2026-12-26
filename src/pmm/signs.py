@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+BURST_MEMORY = 30  # seconds, from scripts/study_bursts.py
+
 
 def past_sum(values, trades, seconds):
     """Sum of the values over the last seconds, in the same market.
@@ -19,6 +21,23 @@ def past_sum(values, trades, seconds):
         last = np.searchsorted(ts, ts)
         result.loc[market.index] = running[last] - running[first]
     return result
+
+def past_echo(trades, memory):
+    """Echo of the past trades: each one counts 1, then fades away.
+
+    After `memory` seconds, a trade still counts for 37%. The trades of the
+    same second are left out, as in past_sum.
+    """
+    result = pd.Series(0.0, index=trades.index)
+    for _, market in trades.groupby("market"):
+        times, position, count = np.unique(market["ts"], return_inverse=True, return_counts=True)
+        fade = np.exp(-np.diff(times) / memory)
+        echo = np.zeros(len(times))
+        for i in range(1, len(times)):
+            echo[i] = fade[i - 1] * (echo[i - 1] + count[i - 1])
+        result.loc[market.index] = echo[position]
+    return result
+
 
 
 def add_signs(trades):
@@ -37,4 +56,5 @@ def add_signs(trades):
     imbalance = (signed.abs() / total.where(total > 0.01)).clip(upper=1).fillna(0)
 
     pace = past_sum(pd.Series(1.0, index=trades.index), trades, 600)
-    return trades.assign(volatility=volatility, imbalance=imbalance, pace=pace)
+    burst = past_echo(trades, BURST_MEMORY)
+    return trades.assign(volatility=volatility, imbalance=imbalance, pace=pace, burst=burst)

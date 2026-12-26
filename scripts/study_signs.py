@@ -24,8 +24,8 @@ trades = trades.dropna(subset=["lost"])
 trades = trades[trades["ts"] < LOCKED]
 print(f"Trades: {len(trades):,}")
 
-fig, axes = plt.subplots(1, 3, figsize=(9, 3.4), sharey=True, layout="constrained")
-for ax, sign in zip(axes, ["volatility", "imbalance", "pace"]):
+fig, axes = plt.subplots(1, 4, figsize=(11, 3.4), sharey=True, layout="constrained")
+for ax, sign in zip(axes, ["volatility", "imbalance", "pace","burst"]):
     # With very few recent trades, the imbalance means nothing.
     known = trades[trades["pace"] >= 5] if sign == "imbalance" else trades
     low, high = known[sign].quantile([1 / 3, 2 / 3])
