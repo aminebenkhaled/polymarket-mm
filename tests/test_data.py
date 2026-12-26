@@ -1,7 +1,6 @@
 import pandas as pd
 import pytest
-
-from pmm.data import convert_to_yes, drop_copies
+from pmm.data import convert_to_yes, drop_copies, keep_balanced, simplify
 
 TRADE = {"ts": 1, "price": 0.67, "size": 10, "tx_hash": "a", "wallet": "paul"}
 
@@ -47,4 +46,35 @@ def test_unknown_share_raises_an_error():
     fills = pd.DataFrame([{"side": "BUY", "asset_id": "mystery", "price": 0.5, "size": 1}])
 
     with pytest.raises(ValueError):
-        convert_to_yes(fills, TOKENS)
+        convert_to_yes(fills, TOKENS)   
+
+
+def test_unbalanced_trades_are_dropped():
+    fills = pd.DataFrame({
+        "tx_hash": ["a", "a", "b"],
+        "condition_id": ["m", "m", "m"],
+        "yes_size": [100, -100, 50],  # trade b has nobody on the other side
+    })
+
+    assert keep_balanced(fills)["tx_hash"].tolist() == ["a", "a"]
+
+
+def test_simplify_sorts_by_time_and_hides_wallets():
+    fills = pd.DataFrame({
+        "ts": [20, 20, 10, 10],
+        "tx_hash": ["b", "b", "a", "a"],
+        "condition_id": ["m"] * 4,
+        "wallet": ["0xpaul", "0xjulie", "0xpaul", "0xmarie"],
+        "yes_price": [0.6, 0.6, 0.5, 0.5],
+        "yes_size": [1, -1, 2, -2],
+        "price": [0.6, 0.4, 0.5, 0.5],
+        "size": [1, 1, 2, 2],
+    })
+
+    result = simplify(fills, pd.DataFrame({"condition_id": ["other", "m"]}))
+
+    assert result["ts"].tolist() == [10, 10, 20, 20]
+    assert result["trade"].tolist() == [0, 0, 1, 1]
+    assert result["market"].tolist() == [1, 1, 1, 1]
+    assert result["wallet"].nunique() == 3
+    assert "0x" not in result.to_string()

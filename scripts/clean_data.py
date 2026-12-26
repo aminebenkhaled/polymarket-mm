@@ -1,18 +1,34 @@
 """Turn the raw files into clean data."""
 
-from pmm.data import convert_to_yes, drop_copies, load_fills, load_tokens
+import pandas as pd
+
+from pmm.data import (
+    convert_to_yes,
+    drop_copies,
+    keep_balanced,
+    load_fills,
+    load_tokens,
+    simplify,
+)
+
+MARKETS = "data/raw/markets.csv.gz"
 
 fills = load_fills("data/raw/fills.csv.gz")
-print(f"Raw rows:        {len(fills):>9,}")
+print(f"Raw rows:      {len(fills):>9,}")
 
 fills = drop_copies(fills)
-print(f"Unique rows:     {len(fills):>9,}")
+print(f"Unique rows:   {len(fills):>9,}")
 
-tokens = load_tokens("data/raw/markets.csv.gz")
-fills = convert_to_yes(fills, tokens)
+fills = convert_to_yes(fills, load_tokens(MARKETS))
+fills = keep_balanced(fills)
+print(f"Balanced rows: {len(fills):>9,}")
 
-# In each trade, the YES bought must equal the YES sold.
-total = fills.groupby(["tx_hash", "condition_id"])["yes_size"].sum()
-balanced = total.abs() < 0.02
-print(f"Trades:          {len(total):>9,}")
-print(f"Balanced trades: {balanced.mean():>9.1%}")
+markets = pd.read_csv(MARKETS)
+clean = simplify(fills, markets)
+print(f"Trades:        {clean['trade'].nunique():>9,}")
+print(f"Markets:       {clean['market'].nunique():>9,}")
+print(f"Wallets:       {clean['wallet'].nunique():>9,}")
+
+clean.to_parquet("data/clean/fills.parquet", index=False)
+markets[["condition_id", "question"]].to_csv("data/clean/markets.csv", index_label="market")
+print(clean.head(4).to_string())

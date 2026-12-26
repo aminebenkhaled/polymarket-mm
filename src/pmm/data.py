@@ -52,3 +52,24 @@ def convert_to_yes(fills, tokens):
         yes_price=np.where(is_yes, fills["price"], 1 - fills["price"]),
         yes_size=np.where(buys_yes, fills["size"], -fills["size"]),
     )
+
+def keep_balanced(fills):
+    """Drop the trades where the YES bought and the YES sold do not match."""
+    total = fills.groupby(["tx_hash", "condition_id"])["yes_size"].transform("sum")
+    return fills[total.abs() < 0.02]
+
+
+def simplify(fills, markets):
+    """Keep the useful columns, in time order, with short numbers as ids."""
+    # The API returns the newest trades first: flip to get the oldest first.
+    fills = fills.iloc[::-1].sort_values("ts", kind="stable")
+    market_number = {name: number for number, name in enumerate(markets["condition_id"])}
+    return pd.DataFrame({
+        "ts": fills["ts"],
+        "trade": fills.groupby(["tx_hash", "condition_id"], sort=False).ngroup(),
+        "market": fills["condition_id"].map(market_number),
+        "wallet": pd.factorize(fills["wallet"])[0],
+        "yes_price": fills["yes_price"].round(6),
+        "yes_size": fills["yes_size"],
+        "usd": fills["price"] * fills["size"],
+    }).reset_index(drop=True)
