@@ -102,3 +102,10 @@ def load_events(path):
                 event = json.loads(event)
             events[market["conditionId"]] = event[0]["slug"] if event else market["slug"]
     return events
+
+
+def load_ticks(path):
+    """Smallest price step of each market, in cents: {condition_id: tick}."""
+    with gzip.open(path, "rt") as file:
+        markets = [json.loads(line) for line in file]
+    return {market["conditionId"]: 100 * float(market["orderPriceMinTickSize"]) for market in markets}

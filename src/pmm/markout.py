@@ -31,3 +31,13 @@ def markout(trades, seconds):
     last_ts = trades.groupby("market")["ts"].transform("max")
     future_mid = np.where(later["ts"] <= last_ts, future_mid, np.nan)
     return 100 * trades["direction"] * (trades["price"] - future_mid)
+
+
+
+def add_mid_before(trades):
+    """Add the middle price known just before each trade (earlier seconds only)."""
+    mids = trades[["market", "ts", "mid"]].dropna()
+    before = pd.merge_asof(
+        trades[["market", "ts"]], mids, on="ts", by="market", allow_exact_matches=False
+    )
+    return trades.assign(mid_before=before["mid"].to_numpy())
